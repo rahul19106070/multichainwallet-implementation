@@ -1,7 +1,7 @@
 // components/modals/searchModal/index.js
 import React, { useState, useEffect, useRef } from "react";
 import SearchResults from "./searchResults";
-import { getTrendingTokens } from "../../../services/api";
+// import { getTrendingTokens } from "../../../services/api";
 const API_ENDPOINT = "https://deep-index.moralis.io/api/v2.2/tokens/search";
 const API_KEY = process.env.REACT_APP_MORALIS_API_KEY;
 
@@ -59,9 +59,11 @@ const SearchModal = ({ isOpen, onClose }) => {
 
   const fetchTrendingTokens = async () => {
     try {
-      // Fetch a limited number of trending tokens
-      const data = await getTrendingTokens("", 10);
-      setTrendingTokens(data);
+      // Temporarily disabled trending tokens API call
+      // const data = await getTrendingTokens("", 10);
+      // setTrendingTokens(data);
+      setTrendingTokens([]);
+      console.log("SearchModal: Trending tokens API temporarily disabled");
     } catch (error) {
       console.error("Error fetching trending tokens:", error);
     }
@@ -72,22 +74,26 @@ const SearchModal = ({ isOpen, onClose }) => {
 
     setLoading(true);
     try {
-      const response = await fetch(
-        `${API_ENDPOINT}?query=${encodeURIComponent(
-          query
-        )}&chains=eth,bsc,polygon,arbitrum,optimism,solana,base`,
-        {
-          headers: {
-            accept: "application/json",
-            "X-API-Key": API_KEY,
-          },
-        }
-      );
+      // Temporarily disabled search API call
+      // const response = await fetch(
+      //   `${API_ENDPOINT}?query=${encodeURIComponent(
+      //     query
+      //   )}&chains=eth,bsc,polygon,arbitrum,optimism,solana,base`,
+      //   {
+      //     headers: {
+      //       accept: "application/json",
+      //       "X-API-Key": API_KEY,
+      //     },
+      //   }
+      // );
 
-      if (!response.ok) throw new Error("Failed to fetch");
+      // if (!response.ok) throw new Error("Failed to fetch");
 
-      const data = await response.json();
-      setResults(data.result || []);
+      // const data = await response.json();
+      // setResults(data.result || []);
+      
+      setResults([]);
+      console.log("SearchModal: Search API temporarily disabled");
     } catch (error) {
       console.error("Search error:", error);
       // Fallback to empty results if API fails

@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import TopBar from "../components/layout/TopBar";
 import TrendingTable from "../components/trending/TrendingTable";
-import { getTrendingTokens } from "../services/api";
+// import { getTrendingTokens } from "../services/api";
 import FiltersModal from "../components/modals/FiltersModal";
 
 // Map URL path segments to chain IDs for API
@@ -45,14 +45,17 @@ const TrendingPage = () => {
   const fetchTokens = async () => {
     setLoading(true);
     try {
-      // Convert URL path parameter to chain ID for API
-      const apiChainId = chainId ? PATH_TO_CHAIN_ID[chainId] || chainId : "";
-      console.log(
-        `Fetching tokens for chain: ${apiChainId} (from URL: ${chainId})`
-      );
-
-      const data = await getTrendingTokens(apiChainId);
-      setTokens(data);
+      // Temporarily disabled trending tokens API call
+      // const apiChainId = chainId ? PATH_TO_CHAIN_ID[chainId] || chainId : "";
+      // console.log(
+      //   `Fetching tokens for chain: ${apiChainId} (from URL: ${chainId})`
+      // );
+      // const data = await getTrendingTokens(apiChainId);
+      // setTokens(data);
+      
+      // Show placeholder data instead
+      setTokens([]);
+      console.log("Trending tokens API temporarily disabled");
     } catch (error) {
       console.error("Error fetching tokens:", error);
       setTokens([]);

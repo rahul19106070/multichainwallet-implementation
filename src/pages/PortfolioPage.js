@@ -5,7 +5,7 @@ import WalletManager from "../components/portfolio/WalletManager";
 import NetWorthCard from "../components/portfolio/NetWorthCard";
 import ChainSelector from "../components/portfolio/ChainSelector";
 import TokenHoldings from "../components/portfolio/TokenHoldings";
-import { getWalletNetWorth, getWalletTokens } from "../services/api";
+import CustodialWalletManager from "../components/portfolio/CustodialWalletManager";
 
 const API_KEY = process.env.REACT_APP_MORALIS_API_KEY;
 
@@ -33,6 +33,7 @@ const PortfolioPage = () => {
   const [selectedChain, setSelectedChain] = useState("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [activeTab, setActiveTab] = useState("portfolio"); // "portfolio" or "custodial"
 
   // Load wallets from localStorage on initial render
   useEffect(() => {
@@ -97,34 +98,24 @@ const PortfolioPage = () => {
         (chain, index) => `chains[${index}]=${chain.id}`
       ).join("&");
 
-      const url = `https://deep-index.moralis.io/api/v2.2/wallets/${address}/net-worth?${chainParams}&exclude_spam=true&exclude_unverified_contracts=true`;
-
-      const response = await fetch(url, {
-        headers: {
-          accept: "application/json",
-          "X-API-Key": API_KEY,
-        },
-      });
+      const response = await fetch(
+        `https://deep-index.moralis.io/api/v2.2/${address}?${chainParams}`,
+        {
+          headers: {
+            "X-API-Key": API_KEY,
+          },
+        }
+      );
 
       if (!response.ok) {
-        throw new Error(`API error: ${response.status}`);
+        throw new Error(`HTTP error! status: ${response.status}`);
       }
 
       const data = await response.json();
       setNetWorth(data);
-
-      // If we don't have a selected chain yet, pick the one with highest value
-      if (selectedChain === "all" && data.chains && data.chains.length > 0) {
-        const sortedChains = [...data.chains].sort(
-          (a, b) => parseFloat(b.networth_usd) - parseFloat(a.networth_usd)
-        );
-
-        // Update tokens for the highest value chain
-        fetchTokens(address, sortedChains[0].chain);
-      }
     } catch (err) {
-      console.error("Error fetching wallet net worth:", err);
-      setError("Failed to load wallet data");
+      console.error("Error fetching net worth:", err);
+      setError("Failed to fetch net worth data");
     } finally {
       setLoading(false);
     }
@@ -132,72 +123,29 @@ const PortfolioPage = () => {
 
   const fetchTokens = async (address, chain) => {
     setLoading(true);
+    setError(null);
 
     try {
-      const url = `https://deep-index.moralis.io/api/v2.2/wallets/${address}/tokens?chain=${chain}`;
-
-      const response = await fetch(url, {
-        headers: {
-          accept: "application/json",
-          "X-API-Key": API_KEY,
-        },
-      });
+      const response = await fetch(
+        `https://deep-index.moralis.io/api/v2.2/${address}/erc20?chain=${chain}`,
+        {
+          headers: {
+            "X-API-Key": API_KEY,
+          },
+        }
+      );
 
       if (!response.ok) {
-        throw new Error(`API error: ${response.status}`);
+        throw new Error(`HTTP error! status: ${response.status}`);
       }
 
       const data = await response.json();
-
-      // Add chain information to each token
-      const tokensWithChain = data.result.map((token) => ({
-        ...token,
-        chain: chain, // Add the chain ID to each token
-      }));
-
-      // Sort tokens by USD value (highest first)
-      const sortedTokens = tokensWithChain.sort(
-        (a, b) => parseFloat(b.usd_value || 0) - parseFloat(a.usd_value || 0)
-      );
-
-      setTokens(sortedTokens);
+      setTokens(data);
     } catch (err) {
-      console.error("Error fetching wallet tokens:", err);
-      setError("Failed to load token data");
+      console.error("Error fetching tokens:", err);
+      setError("Failed to fetch token data");
     } finally {
       setLoading(false);
-    }
-  };
-
-  const addWallet = (newWallet) => {
-    // Check if wallet already exists
-    if (
-      wallets.some(
-        (wallet) =>
-          wallet.address.toLowerCase() === newWallet.address.toLowerCase()
-      )
-    ) {
-      return false;
-    }
-
-    // Add the new wallet
-    const updatedWallets = [...wallets, newWallet];
-    setWallets(updatedWallets);
-
-    // Select the newly added wallet
-    setSelectedWallet(newWallet);
-    return true;
-  };
-
-  const removeWallet = (address) => {
-    const updatedWallets = wallets.filter(
-      (wallet) => wallet.address !== address
-    );
-    setWallets(updatedWallets);
-
-    // If we removed the selected wallet, select the first one from the remaining list
-    if (selectedWallet && selectedWallet.address === address) {
-      setSelectedWallet(updatedWallets.length > 0 ? updatedWallets[0] : null);
     }
   };
 
@@ -205,108 +153,102 @@ const PortfolioPage = () => {
     setSelectedWallet(wallet);
   };
 
-  const handleChainSelect = (chainId) => {
-    setSelectedChain(chainId);
+  const handleChainSelect = (chain) => {
+    setSelectedChain(chain);
   };
 
-  const handleTokenClick = (token, chain) => {
-    // Don't navigate if the current chain is "all" or if the token is a native token
-    if (
-      chain === "all" ||
-      token.token_address === "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
-    ) {
-      console.log('Cannot navigate: chain is "all" or token is native');
-      return;
-    }
-
-    const getTokenPath = (chain, address) => {
-      const chainPathMap = {
-        eth: "ethereum",
-        bsc: "bsc",
-        polygon: "polygon",
-        arbitrum: "arbitrum",
-        avalanche: "avalanche",
-        optimism: "optimism",
-        base: "base",
-        fantom: "fantom",
-      };
-
-      return `/${chainPathMap[chain] || chain}/${address}`;
-    };
-
-    const path = getTokenPath(chain, token.token_address);
-    if (path) {
-      navigate(path);
-    }
+  const handleAddWallet = (newWallet) => {
+    setWallets((prev) => [...prev, newWallet]);
+    setSelectedWallet(newWallet);
   };
 
-  // Get current chain data
-  const getCurrentChainData = () => {
-    if (!netWorth || !netWorth.chains) return null;
-
-    if (selectedChain === "all") {
-      return {
-        networth_usd: netWorth.total_networth_usd,
-        chain: "all",
-      };
+  const handleRemoveWallet = (walletToRemove) => {
+    setWallets((prev) => prev.filter((w) => w.address !== walletToRemove.address));
+    if (selectedWallet && selectedWallet.address === walletToRemove.address) {
+      setSelectedWallet(wallets.length > 1 ? wallets[0] : null);
     }
-
-    return (
-      netWorth.chains.find((chain) => chain.chain === selectedChain) || null
-    );
   };
 
   return (
-    <div className="container mx-auto p-4">
-      <h1 className="text-2xl font-bold mb-6">Portfolio</h1>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left column - Wallet management */}
-        <div className="lg:col-span-1">
-          <WalletManager
-            wallets={wallets}
-            selectedWallet={selectedWallet}
-            onAddWallet={addWallet}
-            onRemoveWallet={removeWallet}
-            onSelectWallet={handleWalletSelect}
-          />
+    <div className="min-h-screen bg-gray-900 text-white">
+      <div className="container mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-blue-400 mb-2">Portfolio</h1>
+          <p className="text-gray-400">Manage your wallets and view your assets</p>
         </div>
 
-        {/* Right column - Portfolio data */}
-        <div className="lg:col-span-2">
-          {selectedWallet ? (
-            <>
-              {/* Net worth display */}
+        {/* Tab Navigation */}
+        <div className="flex space-x-1 mb-6 bg-gray-800 p-1 rounded-lg">
+          <button
+            onClick={() => setActiveTab("portfolio")}
+            className={`flex-1 py-2 px-4 rounded-md font-medium transition-colors ${
+              activeTab === "portfolio"
+                ? "bg-blue-600 text-white"
+                : "text-gray-400 hover:text-white"
+            }`}
+          >
+            Portfolio
+          </button>
+          <button
+            onClick={() => setActiveTab("custodial")}
+            className={`flex-1 py-2 px-4 rounded-md font-medium transition-colors ${
+              activeTab === "custodial"
+                ? "bg-blue-600 text-white"
+                : "text-gray-400 hover:text-white"
+            }`}
+          >
+            Custodial Wallet
+          </button>
+        </div>
+
+        {/* Tab Content */}
+        {activeTab === "portfolio" && (
+          <div className="space-y-6">
+            {/* Wallet Manager */}
+            <WalletManager
+              wallets={wallets}
+              selectedWallet={selectedWallet}
+              onWalletSelect={handleWalletSelect}
+              onAddWallet={handleAddWallet}
+              onRemoveWallet={handleRemoveWallet}
+            />
+
+            {/* Net Worth Card */}
+            {selectedWallet && (
               <NetWorthCard
+                wallet={selectedWallet}
                 netWorth={netWorth}
                 loading={loading}
                 error={error}
               />
+            )}
 
-              {/* Chain selector */}
+            {/* Chain Selector */}
+            {selectedWallet && netWorth && (
               <ChainSelector
-                chains={netWorth?.chains || []}
+                chains={netWorth.chains || []}
                 selectedChain={selectedChain}
                 onChainSelect={handleChainSelect}
               />
+            )}
 
-              {/* Token holdings */}
+            {/* Token Holdings */}
+            {selectedWallet && (
               <TokenHoldings
+                wallet={selectedWallet}
                 tokens={tokens}
+                selectedChain={selectedChain}
                 loading={loading}
                 error={error}
-                onTokenClick={handleTokenClick}
-                selectedChain={selectedChain}
               />
-            </>
-          ) : (
-            <div className="bg-dex-bg-secondary rounded-lg p-6 text-center">
-              <p className="text-dex-text-secondary text-lg">
-                Please add a wallet to view your portfolio
-              </p>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "custodial" && (
+          <CustodialWalletManager />
+        )}
       </div>
     </div>
   );
