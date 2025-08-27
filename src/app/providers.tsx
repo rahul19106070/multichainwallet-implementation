@@ -3,12 +3,12 @@ import { TurnkeyProvider } from '@turnkey/sdk-react';
 import '@turnkey/sdk-react/styles'; // required to render auth component styles properly
 
 const config = {
-  apiBaseUrl: "https://api.turnkey.com",
-  defaultOrganizationId: process.env.REACT_APP_TURNKEY_ORG_ID || '',
-  rpId: window.location.hostname,        // ✅ Needed for WebAuthn/passkeys
+  apiBaseUrl: process.env.REACT_APP_TURNKEY_BASE_URL || "https://api.turnkey.com",
+  defaultOrganizationId: process.env.REACT_APP_TURNKEY_ORGANIZATION_ID || '',
+  rpId: process.env.REACT_APP_TURNKEY_RP_ID || window.location.hostname,
   // Modern authentication configuration for version 5.x+
   enablePasskey: true,
-  // Note: iframeUrl is deprecated in favor of IndexedDB-based authentication
+  iframeUrl: "https://auth.turnkey.com",
 };
 
 console.log('Turnkey config:', config);
